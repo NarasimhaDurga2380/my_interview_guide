@@ -56,7 +56,7 @@ model Topic {
   published  Boolean    @default(false)
 
   /// DetailSection[]: { heading, body, keyPoints[] }
-  details Json @default("[]")
+  details Json  @default("[]")
   /// { realWorld, genericExample, code? }
   analogy Json?
 
@@ -129,6 +129,18 @@ model ResourceLink {
   topic Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
 
   @@index([topicId, position])
+}
+
+model LearningEntry {
+  id           String   @id @default(cuid())
+  userId       String
+  learningDate DateTime @db.Date
+  title        String   @db.VarChar(200)
+  notes        String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId, learningDate, createdAt])
 }
 
 /// Section 4: self-assessment items, also used by mixed practice sessions.

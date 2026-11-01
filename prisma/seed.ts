@@ -1,4 +1,5 @@
 import { PrismaClient, type Prisma } from "@prisma/client";
+import { markdownToRichText } from "../src/lib/rich-text";
 
 const prisma = new PrismaClient();
 
@@ -661,6 +662,38 @@ console.log("end");`,
   },
 ];
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function convertRecordFields(value: unknown, fields: string[]) {
+  if (!isRecord(value)) return value;
+  const converted = { ...value };
+  for (const field of fields) {
+    if (typeof converted[field] === "string") {
+      converted[field] = markdownToRichText(converted[field]);
+    }
+  }
+  return converted;
+}
+
+function convertNestedCreate(value: unknown, fields: string[]) {
+  if (!isRecord(value) || !Array.isArray(value.create)) return value;
+  return { ...value, create: value.create.map((item) => convertRecordFields(item, fields)) };
+}
+
+function prepareSeedTopic(topic: Omit<Prisma.TopicCreateWithoutTechInput, "tech">) {
+  const converted: Record<string, unknown> = { ...topic };
+  if (Array.isArray(converted.details)) {
+    converted.details = converted.details.map((section) => convertRecordFields(section, ["body"]));
+  }
+  converted.analogy = convertRecordFields(converted.analogy, ["realWorld", "genericExample"]);
+  converted.questions = convertNestedCreate(converted.questions, ["explanation"]);
+  converted.snippets = convertNestedCreate(converted.snippets, ["explanation", "pitfall"]);
+  converted.practiceItems = convertNestedCreate(converted.practiceItems, ["explanation"]);
+  return converted as Omit<Prisma.TopicCreateWithoutTechInput, "tech">;
+}
+
 async function main() {
   const javascript = await prisma.tech.upsert({
     where: { slug: "javascript" },
@@ -694,7 +727,7 @@ async function main() {
 
     await prisma.topic.create({
       data: {
-        ...topic,
+        ...prepareSeedTopic(topic),
         tech: { connect: { id: javascript.id } },
         tags: { connect: slugs.map((slug) => ({ slug })) },
       },

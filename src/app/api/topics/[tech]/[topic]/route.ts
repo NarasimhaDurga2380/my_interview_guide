@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/api/auth";
 import { fail, handleError, ok } from "@/lib/api/responses";
 import { createTopicSchema, updateTopicSchema } from "@/lib/api/schemas";
-import { createTopic, topicInclude, updateTopic } from "@/lib/api/topic-service";
+import { createTopic, sanitizeTopicRecord, topicInclude, updateTopic } from "@/lib/api/topic-service";
 
 type Context = { params: Promise<{ tech: string; topic: string }> };
 
@@ -15,7 +15,7 @@ export async function GET(_request: Request, { params }: Context) {
     });
 
     if (!found) return fail("Topic not found", 404);
-    return ok(found);
+    return ok(sanitizeTopicRecord(found));
   } catch (error) {
     return handleError(error);
   }

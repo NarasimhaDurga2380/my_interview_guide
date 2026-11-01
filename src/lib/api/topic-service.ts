@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import type { CreateTopicInput, UpdateTopicInput } from "@/lib/api/schemas";
+import { markdownToRichText } from "@/lib/rich-text";
 
 export const topicInclude = {
   tech: { select: { slug: true, name: true, category: true } },
@@ -13,8 +14,82 @@ export const topicInclude = {
   related: { select: { slug: true, title: true } },
 } satisfies Prisma.TopicInclude;
 
+export function sanitizeTopicRecord<T extends {
+  details: Prisma.JsonValue;
+  analogy: Prisma.JsonValue;
+  questions: Array<{ explanation: string }>;
+  snippets: Array<{ explanation: string; pitfall: string | null }>;
+  practiceItems: Array<{ explanation: string }>;
+}>(topic: T): T {
+  const details = Array.isArray(topic.details)
+    ? topic.details.map((section) => {
+        if (typeof section !== "object" || section === null || Array.isArray(section)) return section;
+        const body = "body" in section ? section.body : undefined;
+        return typeof body === "string" ? { ...section, body: markdownToRichText(body) } : section;
+      })
+    : topic.details;
+  const analogy =
+    typeof topic.analogy === "object" && topic.analogy !== null && !Array.isArray(topic.analogy)
+      ? {
+          ...topic.analogy,
+          ...("realWorld" in topic.analogy && typeof topic.analogy.realWorld === "string"
+            ? { realWorld: markdownToRichText(topic.analogy.realWorld) }
+            : {}),
+          ...("genericExample" in topic.analogy && typeof topic.analogy.genericExample === "string"
+            ? { genericExample: markdownToRichText(topic.analogy.genericExample) }
+            : {}),
+        }
+      : topic.analogy;
+
+  return {
+    ...topic,
+    details,
+    analogy,
+    questions: topic.questions.map((question) => ({
+      ...question,
+      explanation: markdownToRichText(question.explanation),
+    })),
+    snippets: topic.snippets.map((snippet) => ({
+      ...snippet,
+      explanation: markdownToRichText(snippet.explanation),
+      pitfall: snippet.pitfall ? markdownToRichText(snippet.pitfall) : snippet.pitfall,
+    })),
+    practiceItems: topic.practiceItems.map((item) => ({
+      ...item,
+      explanation: markdownToRichText(item.explanation),
+    })),
+  } as T;
+}
+
 function withPosition<T>(items: T[]) {
   return items.map((item, index) => ({ ...item, position: index }));
+}
+
+function sanitizeTopicRichText<T extends CreateTopicInput | UpdateTopicInput>(input: T): T {
+  return {
+    ...input,
+    details: input.details?.map((section) => ({ ...section, body: markdownToRichText(section.body) })),
+    analogy: input.analogy
+      ? {
+          ...input.analogy,
+          realWorld: markdownToRichText(input.analogy.realWorld),
+          genericExample: markdownToRichText(input.analogy.genericExample),
+        }
+      : input.analogy,
+    questions: input.questions?.map((question) => ({
+      ...question,
+      explanation: markdownToRichText(question.explanation),
+    })),
+    snippets: input.snippets?.map((snippet) => ({
+      ...snippet,
+      explanation: markdownToRichText(snippet.explanation),
+      pitfall: snippet.pitfall ? markdownToRichText(snippet.pitfall) : snippet.pitfall,
+    })),
+    practice: input.practice?.map((item) => ({
+      ...item,
+      explanation: markdownToRichText(item.explanation),
+    })),
+  } as T;
 }
 
 async function connectTags(tx: Prisma.TransactionClient, tags: string[]) {
@@ -26,6 +101,7 @@ async function connectTags(tx: Prisma.TransactionClient, tags: string[]) {
 }
 
 export async function createTopic(input: CreateTopicInput) {
+  input = sanitizeTopicRichText(input);
   return prisma.$transaction(async (tx) => {
     const tech = await tx.tech.findUniqueOrThrow({ where: { slug: input.techSlug } });
     return tx.topic.create({
@@ -49,10 +125,11 @@ export async function createTopic(input: CreateTopicInput) {
       },
       include: topicInclude,
     });
-  }, { timeout: 15_000 });
+  }, { maxWait: 15_000, timeout: 15_000 });
 }
 
 export async function updateTopic(techSlug: string, topicSlug: string, input: UpdateTopicInput) {
+  input = sanitizeTopicRichText(input);
   return prisma.$transaction(async (tx) => {
     const sourceTech = await tx.tech.findUniqueOrThrow({ where: { slug: techSlug } });
     const existing = await tx.topic.findUniqueOrThrow({
@@ -97,5 +174,5 @@ export async function updateTopic(techSlug: string, topicSlug: string, input: Up
       },
       include: topicInclude,
     });
-  }, { timeout: 15_000 });
+  }, { maxWait: 15_000, timeout: 15_000 });
 }

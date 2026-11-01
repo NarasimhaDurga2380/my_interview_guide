@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { formatDifficulty } from "@/lib/content";
+import { RichTextContent } from "@/components/rich-text-content";
 
 type PracticeItem = {
   id: string;
@@ -94,7 +95,7 @@ function PracticeCard({ item, index }: { item: PracticeItem; index: number }) {
               <code>{item.answer}</code>
             </pre>
           )}
-          <p className="mt-4 text-sm leading-7 text-slate-600">{item.explanation}</p>
+          <RichTextContent html={item.explanation} className="mt-4 text-sm leading-7 text-slate-600" />
         </div>
       )}
     </li>

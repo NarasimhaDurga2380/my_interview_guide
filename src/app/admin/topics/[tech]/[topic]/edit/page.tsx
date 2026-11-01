@@ -2,7 +2,6 @@ import { notFound } from "next/navigation";
 import { TopicForm } from "@/app/admin/topics/new/page";
 import type { CreateTopicFormInput } from "@/lib/api/schemas";
 import { getTopic } from "@/lib/content";
-import { normalizeInlineNumberedSteps } from "@/lib/markdown";
 
 export default async function EditTopicPage({
   params,
@@ -36,8 +35,6 @@ export default async function EditTopicPage({
     analogy: topic.analogy
       ? {
           ...(topic.analogy as NonNullable<CreateTopicFormInput["analogy"]>),
-          realWorld: normalizeInlineNumberedSteps((topic.analogy as { realWorld: string }).realWorld),
-          genericExample: normalizeInlineNumberedSteps((topic.analogy as { genericExample: string }).genericExample),
         }
       : null,
     questions: topic.questions.map(({ question, shortAnswer, explanation, followUps }) => ({

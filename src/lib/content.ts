@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { prisma } from "@/lib/db";
-import { topicInclude } from "@/lib/api/topic-service";
+import { sanitizeTopicRecord, topicInclude } from "@/lib/api/topic-service";
 
 export const SECTIONS = ["details", "questions", "snippets", "resources", "practice", "analogy"] as const;
 
@@ -62,12 +62,13 @@ export const getTech = cache(async (slug: string) =>
   })
 );
 
-export const getTopic = cache(async (techSlug: string, topicSlug: string) =>
-  prisma.topic.findFirst({
+export const getTopic = cache(async (techSlug: string, topicSlug: string) => {
+  const topic = await prisma.topic.findFirst({
     where: { slug: topicSlug, tech: { slug: techSlug } },
     include: topicInclude,
-  })
-);
+  });
+  return topic ? sanitizeTopicRecord(topic) : null;
+});
 
 export type TopicDetail = NonNullable<Awaited<ReturnType<typeof getTopic>>>;
 

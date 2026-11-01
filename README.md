@@ -20,6 +20,20 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Rich-text content migration
+
+Topic prose, practice explanations, and learning notes are edited with Tiptap and stored as sanitized semantic HTML. Existing Markdown is converted on reads during rollout and can be permanently converted after reviewing a dry run:
+
+```bash
+npm run content:migrate-html
+```
+
+Back up the database before applying the conversion. The script is repeatable and defaults to dry-run mode:
+
+```bash
+npm run content:migrate-html -- --apply --backup-confirmed
+```
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

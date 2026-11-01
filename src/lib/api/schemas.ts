@@ -5,10 +5,30 @@ const slug = z
   .min(1)
   .max(64)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Must be a lowercase kebab-case slug");
+const richTextMaxLength = 50_000;
 
 export const techCategory = z.enum(["LANGUAGE", "FRAMEWORK", "LIBRARY", "TOOLING", "CONCEPT"]);
 export const difficulty = z.enum(["FOUNDATIONAL", "INTERMEDIATE", "ADVANCED"]);
 export const practiceKind = z.enum(["MCQ", "PREDICT_OUTPUT", "CODING"]);
+
+export const learningDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Must be a valid calendar date in YYYY-MM-DD format")
+  .refine((value) => {
+    const parsed = new Date(`${value}T00:00:00.000Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  }, "Must be a valid calendar date in YYYY-MM-DD format");
+
+export const learningEntrySchema = z.object({
+  learningDate: learningDateSchema,
+  title: z.string().trim().min(1).max(200),
+  notes: z.string().trim().min(1).max(richTextMaxLength),
+});
+
+export const enhanceLearningNotesSchema = z.object({
+  title: z.string().trim().max(200).optional(),
+  notes: z.string().trim().min(1).max(richTextMaxLength),
+});
 
 export const createTechSchema = z.object({
   slug,
@@ -23,7 +43,7 @@ export const updateTechSchema = createTechSchema.partial();
 
 const detailSection = z.object({
   heading: z.string().min(1).max(200),
-  body: z.string().min(1),
+  body: z.string().min(1).max(richTextMaxLength).describe("Supported semantic HTML fragment, not Markdown."),
   keyPoints: z.array(z.string().min(1)).default([]),
 });
 
@@ -31,18 +51,28 @@ const analogy = z.object({
   realWorld: z
     .string()
     .min(1)
-    .describe("A familiar scenario followed by an explicit mapping from every scenario element to the named topic."),
+    .max(richTextMaxLength)
+    .describe(
+      "Supported semantic HTML fragment, not Markdown. A familiar scenario followed by an explicit mapping from every scenario element to the named topic."
+    ),
   genericExample: z
     .string()
     .min(1)
-    .describe("A step-by-step language-neutral software example demonstrating the same concept and its practical lesson."),
-  code: z.string().nullish().describe("Optional short code that demonstrates the mapping."),
+    .max(richTextMaxLength)
+    .describe(
+      "Supported semantic HTML fragment, not Markdown. A step-by-step language-neutral software example demonstrating the same concept and its practical lesson."
+    ),
+  code: z
+    .string()
+    .max(20_000)
+    .nullish()
+    .describe("Optional raw, readable multiline source code that demonstrates the mapping. Do not include Markdown fences."),
 });
 
 const question = z.object({
   question: z.string().min(1),
   shortAnswer: z.string().min(1),
-  explanation: z.string().min(1),
+  explanation: z.string().min(1).max(richTextMaxLength).describe("Supported semantic HTML fragment, not Markdown."),
   followUps: z.array(z.string().min(1)).default([]),
 });
 
@@ -53,8 +83,8 @@ const snippet = z.object({
     .string()
     .min(1)
     .describe("Raw, readable source code with normal indentation and line breaks. Do not include Markdown fences."),
-  explanation: z.string().min(1),
-  pitfall: z.string().nullish(),
+  explanation: z.string().min(1).max(richTextMaxLength).describe("Supported semantic HTML fragment, not Markdown."),
+  pitfall: z.string().max(richTextMaxLength).nullish().describe("Optional supported semantic HTML fragment, not Markdown."),
 });
 
 const resource = z.object({
@@ -70,7 +100,11 @@ const practiceItemBase = z.object({
   prompt: z.string().min(1),
   options: z.array(z.string().min(1)).default([]),
   answer: z.string().min(1),
-  explanation: z.string().min(1),
+  explanation: z
+    .string()
+    .min(1)
+    .max(richTextMaxLength)
+    .describe("Supported semantic HTML fragment, not Markdown."),
   starterCode: z.string().nullish(),
   difficulty: difficulty.default("INTERMEDIATE"),
 });

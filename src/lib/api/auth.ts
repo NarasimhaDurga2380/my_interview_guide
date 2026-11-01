@@ -7,6 +7,15 @@ export class UnauthorizedError extends Error {
   }
 }
 
+export async function requireUser() {
+  const { data: session } = await auth.getSession();
+  if (!session?.user?.id) {
+    throw new UnauthorizedError();
+  }
+
+  return session.user.id;
+}
+
 /// Write endpoints require a signed-in session with the "admin" role (Neon Managed Better Auth).
 export async function requireAdmin() {
   const { data: session } = await auth.getSession();

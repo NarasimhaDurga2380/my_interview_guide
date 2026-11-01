@@ -1,13 +1,16 @@
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { generateObject, NoObjectGeneratedError } from "ai";
 import { format } from "prettier";
+import { z } from "zod";
 import {
   generateSectionResultSchemas,
   generateTopicResultSchema,
   practiceSectionResultSchema,
   type GenerateTopicRequest,
+  type GenerateTopicResult,
   type TopicSectionKey,
 } from "@/lib/api/schemas";
+import { escapeHtml, markdownToRichText, richTextToPlainText, sanitizeRichText } from "@/lib/rich-text";
 
 const openrouter = createOpenRouter({ apiKey: process.env.OPENROUTER_API_KEY });
 
@@ -19,6 +22,9 @@ type OpenRouterModel = {
 };
 
 let cachedModelIds: Promise<string[]> | null = null;
+const enhancedLearningPointsSchema = z.object({
+  points: z.array(z.string().trim().min(1).max(220)).min(2).max(6),
+});
 
 /// Picks a currently-live free OpenRouter model instead of a hardcoded slug that can 404 when deprecated.
 async function resolveFreeModelIds() {
@@ -89,18 +95,20 @@ Examples:
 - Code snippets must contain no comments. Do not include //, /* */, <!-- -->, or # comments in code fields; put any explanation in the explanation or pitfall field instead.
 
 When drafting a full topic, fill all five sections with accurate, practical content:
-1. details: 2-4 sections, each with a heading, a body paragraph (markdown), and 2-5 concise key points.
-2. questions: 3-5 realistic interview questions that test reasoning about the topic, with a direct short answer, a useful explanation, and natural follow-up questions.
+1. details: 2-4 sections, each with a heading, a body paragraph as supported semantic HTML, and 2-5 concise key points.
+2. questions: 3-5 realistic interview questions that test reasoning about the topic, with a direct short answer, a useful explanation as supported semantic HTML, and natural follow-up questions.
 3. snippets: 1-3 small, runnable code snippets that demonstrate the concept or reveal a non-obvious behavior, with a title, language, explanation, and an optional genuine pitfall. Each snippet must be a complete example with at least 4 meaningful lines of code, not an import-only fragment.
 4. practice: 3-5 self-assessment items mixing MCQ, PREDICT_OUTPUT, and CODING kinds. Test understanding rather than recall. MCQ items need >=2 plausible options and the answer must be one of them.
-5. analogy: teach the named topic through one brief comparison. In realWorld, first describe a familiar situation, then explicitly say what each important person, object, or action represents in the topic. Use clear mapping sentences such as "The dispatcher represents..." instead of leaving the reader to infer the connection. If the topic contains several rules or principles, map and name every one separately. In genericExample, leave the analogy and show the same idea as a step-by-step software design using neutral pseudocode or component names. End by stating the practical lesson and, when useful, where the analogy stops matching the technical behavior.
+5. analogy: teach the named topic through one brief comparison in supported semantic HTML. In realWorld, first describe a familiar situation, then explicitly say what each important person, object, or action represents in the topic. Use clear mapping sentences such as "The dispatcher represents..." instead of leaving the reader to infer the connection. If the topic contains several rules or principles, map and name every one separately. In genericExample, leave the analogy and show the same idea as a step-by-step software design using neutral pseudocode or component names. Keep genericExample to paragraphs and lists; never put source code, inline code, or code blocks in either rich-text field. Put a short, readable, multiline source example only in the separate analogy.code field. End the prose by stating the practical lesson and, when useful, where the analogy stops matching the technical behavior.
+
+Rich-text fields, including practice explanations, must use only semantic HTML supported by paragraphs, h1-h3, bold, italic, underline, strike, inline code, pre/code, blockquote, ordered/unordered lists, links, horizontal rules, and tables. Do not return Markdown in rich-text fields. Do not include scripts, styles, or event-handler attributes.
 
 Also provide a one- or two-sentence summary and up to 8 precise kebab-case tags. Keep code idiomatic for the given tech. Check every technical claim and code result before returning it.`;
 
 const SECTION_INSTRUCTIONS: Record<TopicSectionKey, string> = {
   overview:
     "Write only the topic overview: a clear one- or two-sentence summary and up to 8 precise kebab-case tags. The summary must explain what the topic is and why a developer uses it without course-style filler.",
-  details: "Write only the details section: 2-4 sections, each with a heading, a markdown body, and 2-5 key points.",
+  details: "Write only the details section: 2-4 sections, each with a heading, an HTML body fragment (not Markdown), and 2-5 key points.",
   questions:
     "Write only the questions section: 3-5 realistic interview questions with a short answer, an explanation, and follow-ups.",
   snippets:
@@ -108,7 +116,7 @@ const SECTION_INSTRUCTIONS: Record<TopicSectionKey, string> = {
   practice:
     "Write only the practice section: 3-5 items mixing MCQ, PREDICT_OUTPUT, and CODING kinds. Test reasoning with topic-specific situations. MCQ items need >=2 plausible options and the answer must be one of them.",
   analogy:
-    "Write only the analogy section in Markdown. Use separate paragraphs and a Markdown numbered list for step-by-step examples; never place numbered steps inline in one paragraph. The realWorld value must explicitly name the topic and map every part of the scenario to it; for multi-part topics such as SOLID, name and explain each principle separately. The genericExample value must show the equivalent software design step by step, not merely label the scenario. Prefer clarity over cleverness and avoid stock teaching analogies.",
+    "Write only the analogy section using supported semantic HTML, not Markdown. Use separate <p> paragraphs and <ol><li> steps where helpful. The realWorld value must explicitly name the topic and map every part of the scenario to it; for multi-part topics such as SOLID, name and explain each principle separately. The genericExample value must show the equivalent software design step by step, not merely label the scenario. Keep both rich-text values to prose and lists; do not put code or inline-code markup in them. Put any short, readable, multiline example in the separate analogy.code field as raw source without Markdown fences. Prefer clarity over cleverness and avoid stock teaching analogies.",
 };
 
 function buildPrompt(request: GenerateTopicRequest) {
@@ -139,6 +147,27 @@ function normalizePractice<T extends { kind: string; options: string[]; answer: 
     const answer = options.includes(item.answer) ? item.answer : options[0];
     return { ...item, options, answer };
   });
+}
+
+function sanitizeTopicRichText<T extends GenerateTopicResult>(result: T): T {
+  return {
+    ...result,
+    details: result.details.map((section) => ({ ...section, body: markdownToRichText(section.body) })),
+    analogy: {
+      ...result.analogy,
+      realWorld: markdownToRichText(result.analogy.realWorld),
+      genericExample: markdownToRichText(result.analogy.genericExample),
+    },
+    questions: result.questions.map((question) => ({
+      ...question,
+      explanation: markdownToRichText(question.explanation),
+    })),
+    snippets: result.snippets.map((snippet) => ({
+      ...snippet,
+      explanation: markdownToRichText(snippet.explanation),
+      pitfall: snippet.pitfall ? markdownToRichText(snippet.pitfall) : snippet.pitfall,
+    })),
+  };
 }
 
 async function formatGeneratedSnippets<T extends { code: string; language: string }>(items: T[]) {
@@ -181,11 +210,15 @@ export async function generateTopicContent(request: GenerateTopicRequest) {
     })
   );
 
-  return generateTopicResultSchema.parse({
+  const parsed = generateTopicResultSchema.parse({
     ...object,
     snippets: await formatGeneratedSnippets(object.snippets),
-    practice: normalizePractice(object.practice),
+    practice: normalizePractice(object.practice).map((item) => ({
+      ...item,
+      explanation: markdownToRichText(item.explanation),
+    })),
   });
+  return sanitizeTopicRichText(parsed);
 }
 
 /// Regenerates a single section, e.g. to retry just the analogy without disturbing the rest of the form.
@@ -204,16 +237,92 @@ export async function generateTopicSection(request: GenerateTopicRequest & { sec
   if (request.section === "practice") {
     const practiceResult = generateSectionResultSchemas.practice.parse(object);
     return practiceSectionResultSchema.parse({
-      practice: normalizePractice(practiceResult.practice),
+      practice: normalizePractice(practiceResult.practice).map((item) => ({
+        ...item,
+        explanation: markdownToRichText(item.explanation),
+      })),
     });
   }
 
   if (request.section === "snippets") {
     const snippetResult = generateSectionResultSchemas.snippets.parse(object);
     return generateSectionResultSchemas.snippets.parse({
-      snippets: await formatGeneratedSnippets(snippetResult.snippets),
+      snippets: (await formatGeneratedSnippets(snippetResult.snippets)).map((snippet) => ({
+        ...snippet,
+        explanation: markdownToRichText(snippet.explanation),
+        pitfall: snippet.pitfall ? markdownToRichText(snippet.pitfall) : snippet.pitfall,
+      })),
     });
   }
 
+  if (request.section === "details") {
+    const result = generateSectionResultSchemas.details.parse(object);
+    return {
+      details: result.details.map((section) => ({ ...section, body: markdownToRichText(section.body) })),
+    };
+  }
+
+  if (request.section === "questions") {
+    const result = generateSectionResultSchemas.questions.parse(object);
+    return {
+      questions: result.questions.map((question) => ({
+        ...question,
+        explanation: markdownToRichText(question.explanation),
+      })),
+    };
+  }
+
+  if (request.section === "analogy") {
+    const result = generateSectionResultSchemas.analogy.parse(object);
+    return {
+      analogy: {
+        ...result.analogy,
+        realWorld: markdownToRichText(result.analogy.realWorld),
+        genericExample: markdownToRichText(result.analogy.genericExample),
+      },
+    };
+  }
+
   return object;
+}
+
+export async function enhanceLearningNotes(input: { title?: string; notes: string }) {
+  requireApiKey();
+
+  const { object } = await generateObjectWithFallback((modelId) =>
+    generateObject({
+      model: openrouter(modelId),
+      schema: enhancedLearningPointsSchema,
+      system: `Turn the user's learning notes into a brief memory aid with 2-6 short points.
+
+Return a JSON object with a "points" array matching the requested schema. Each point must be one concise sentence with one useful fact or distinction. Preserve the user's important meaning, correct grammar, and remove repetition. Do not invent details or add facts that are not in the notes. Use the topic only to clarify the notes; never include a heading, the words "AI enhancement", "Learning topic", or repeat the topic title. Do not add an introduction or conclusion. Keep the points easy to scan and remember.`,
+      prompt: JSON.stringify({
+        topicContext: input.title || undefined,
+        instruction: "Use topicContext only to interpret notes. Do not include it in the answer.",
+        notes: richTextToPlainText(input.notes),
+      }),
+    })
+  );
+
+  const { points } = enhancedLearningPointsSchema.parse(object);
+  const bullets = points
+    .map((point) =>
+      point
+        .replace(/\s+/g, " ")
+        .replace(/^(?:[-*•]\s*)+/, "")
+        .replace(/^(?:AI enhancement|memory aid)\s*[:—-]\s*/i, "")
+        .trim()
+    )
+    .filter((point) => point.length > 0 && !/^Learning topic\s*[:—-]/i.test(point));
+  if (bullets.length === 0) {
+    throw new Error("The AI did not return any usable learning points. Please try again.");
+  }
+
+  return {
+    notes: sanitizeRichText(
+      `<ul>${bullets
+        .map((point) => `<li><p>${escapeHtml(point)}</p></li>`)
+        .join("")}</ul>`
+    ),
+  };
 }

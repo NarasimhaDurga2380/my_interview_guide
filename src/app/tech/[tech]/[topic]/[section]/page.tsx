@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { format } from "prettier";
 import { PracticeList } from "@/components/practice-list";
-import { MarkdownContent } from "@/components/markdown-content";
+import { RichTextContent } from "@/components/rich-text-content";
 import {
   isSection,
   getTopic,
@@ -66,7 +66,7 @@ function Details({ topic }: { topic: TopicDetail }) {
       {sections.map((section) => (
         <section key={section.heading}>
           <h2 className="text-2xl font-semibold tracking-tight text-slate-950">{section.heading}</h2>
-          <p className="mt-3 text-base leading-8 text-slate-600">{section.body}</p>
+          <RichTextContent html={section.body} className="mt-3" />
           {section.keyPoints.length > 0 && (
             <ul className="mt-4 space-y-2 border-l-2 border-amber-500 pl-5">
               {section.keyPoints.map((point) => (
@@ -96,7 +96,7 @@ function Questions({ topic }: { topic: TopicDetail }) {
               <p className="mt-3 border-l-2 border-amber-500 pl-4 text-base leading-7 text-slate-800">
                 {question.shortAnswer}
               </p>
-              <p className="mt-4 text-sm leading-7 text-slate-600">{question.explanation}</p>
+              <RichTextContent html={question.explanation} className="mt-4 text-sm leading-7" />
               {question.followUps.length > 0 && (
                 <div className="mt-5">
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Follow-ups</p>
@@ -130,12 +130,12 @@ function Snippets({ topic }: { topic: TopicDetail }) {
           </header>
           <CodeBlock code={snippet.code} language={snippet.language} />
           <div className="px-5 py-4">
-            <p className="text-sm leading-7 text-slate-600">{snippet.explanation}</p>
+            <RichTextContent html={snippet.explanation} className="text-sm leading-7" />
             {snippet.pitfall && (
-              <p className="mt-3 border-l-2 border-red-400 pl-4 text-sm leading-7 text-slate-700">
+              <div className="mt-3 border-l-2 border-red-400 pl-4 text-sm leading-7 text-slate-700">
                 <span className="font-semibold text-red-700">Pitfall: </span>
-                {snippet.pitfall}
-              </p>
+                <RichTextContent html={snippet.pitfall} className="inline" />
+              </div>
             )}
           </div>
         </article>
@@ -181,13 +181,13 @@ function AnalogyView({ topic }: { topic: TopicDetail }) {
       <section>
         <h2 className="text-2xl font-semibold tracking-tight text-slate-950">The analogy</h2>
         <div className="mt-3">
-          <MarkdownContent content={analogy.realWorld} />
+          <RichTextContent html={analogy.realWorld} />
         </div>
       </section>
       <section>
         <h2 className="text-2xl font-semibold tracking-tight text-slate-950">Generic example</h2>
         <div className="mt-3">
-          <MarkdownContent content={analogy.genericExample} />
+          <RichTextContent html={analogy.genericExample} />
         </div>
       </section>
       {analogy.code && (

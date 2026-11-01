@@ -9,10 +9,9 @@ import {
   type GenerateSectionResult,
   type TopicSectionKey,
 } from "@/lib/api/schemas";
-import { MarkdownField } from "@/components/admin/markdown-field";
+import { RichTextEditor } from "@/components/rich-text-editor";
 import { CodeField } from "@/components/admin/code-field";
 import { ListField } from "@/components/admin/list-field";
-import { normalizeInlineNumberedSteps } from "@/lib/markdown";
 
 type TechOption = { slug: string; name: string };
 type EditTarget = { tech: string; topic: string };
@@ -169,11 +168,7 @@ export function TopicForm({
       }
       if (section === "analogy") {
         const analogy = (result as GenerateSectionResult["analogy"]).analogy;
-        setValue("analogy", {
-          ...analogy,
-          realWorld: normalizeInlineNumberedSteps(analogy.realWorld),
-          genericExample: normalizeInlineNumberedSteps(analogy.genericExample),
-        });
+        setValue("analogy", analogy);
       }
       if (section === "details") details.replace((result as GenerateSectionResult["details"]).details);
       if (section === "questions") questions.replace((result as GenerateSectionResult["questions"]).questions);
@@ -297,14 +292,14 @@ export function TopicForm({
             <Controller
               control={control}
               name="analogy.realWorld"
-              render={({ field }) => <MarkdownField value={field.value ?? ""} onChange={field.onChange} />}
+              render={({ field }) => <RichTextEditor value={field.value ?? ""} onChange={field.onChange} />}
             />
           </Field>
           <Field label="Generic example">
             <Controller
               control={control}
               name="analogy.genericExample"
-              render={({ field }) => <MarkdownField value={field.value ?? ""} onChange={field.onChange} />}
+              render={({ field }) => <RichTextEditor value={field.value ?? ""} onChange={field.onChange} />}
             />
           </Field>
           <Field label="Code (optional)">
@@ -356,7 +351,7 @@ export function TopicForm({
               <Controller
                 control={control}
                 name={`details.${index}.body`}
-                render={({ field }) => <MarkdownField value={field.value ?? ""} onChange={field.onChange} />}
+                render={({ field }) => <RichTextEditor value={field.value ?? ""} onChange={field.onChange} />}
               />
               <Field label="Key points" hint="One per line.">
                 <Controller
@@ -413,7 +408,7 @@ export function TopicForm({
                 <Controller
                   control={control}
                   name={`questions.${index}.explanation`}
-                  render={({ field }) => <MarkdownField value={field.value ?? ""} onChange={field.onChange} />}
+                  render={({ field }) => <RichTextEditor value={field.value ?? ""} onChange={field.onChange} />}
                 />
               </Field>
               <Field label="Follow-ups" hint="One per line.">
@@ -468,10 +463,18 @@ export function TopicForm({
                   render={({ field }) => <CodeField value={field.value ?? ""} onChange={field.onChange} />}
                 />
                 <Field label="Explanation">
-                  <textarea {...register(`snippets.${index}.explanation`)} rows={2} className={inputClass} />
+                  <Controller
+                    control={control}
+                    name={`snippets.${index}.explanation`}
+                    render={({ field }) => <RichTextEditor value={field.value ?? ""} onChange={field.onChange} />}
+                  />
                 </Field>
                 <Field label="Pitfall (optional)">
-                  <textarea {...register(`snippets.${index}.pitfall`)} rows={2} className={inputClass} />
+                  <Controller
+                    control={control}
+                    name={`snippets.${index}.pitfall`}
+                    render={({ field }) => <RichTextEditor value={field.value ?? ""} onChange={field.onChange} />}
+                  />
                 </Field>
               </div>
             );
@@ -591,7 +594,11 @@ export function TopicForm({
                   <textarea {...register(`practice.${index}.answer`)} rows={2} className={inputClass} />
                 </Field>
                 <Field label="Explanation">
-                  <textarea {...register(`practice.${index}.explanation`)} rows={2} className={inputClass} />
+                  <Controller
+                    control={control}
+                    name={`practice.${index}.explanation`}
+                    render={({ field }) => <RichTextEditor value={field.value ?? ""} onChange={field.onChange} />}
+                  />
                 </Field>
                 {kind !== "MCQ" && (
                   <Field label="Starter code (optional)">
