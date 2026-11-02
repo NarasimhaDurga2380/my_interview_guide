@@ -7,14 +7,14 @@ export function NavControls() {
   const router = useRouter();
 
   return (
-    <div className="flex items-center gap-4 text-sm text-slate-500">
-      <button type="button" onClick={() => router.back()} className="font-medium hover:underline">
+    <div className="flex items-center gap-3 text-xs text-slate-500 sm:gap-4 sm:text-sm">
+      <button type="button" onClick={() => router.back()} className="whitespace-nowrap font-medium hover:underline">
         &larr; Back
       </button>
-      <Link href="/" className="font-medium hover:underline">
+      <Link href="/" className="whitespace-nowrap font-medium hover:underline">
         Home
       </Link>
-      <Link href="/journal" className="font-medium hover:underline">
+      <Link href="/journal" className="whitespace-nowrap font-medium hover:underline">
         Learning journal
       </Link>
     </div>

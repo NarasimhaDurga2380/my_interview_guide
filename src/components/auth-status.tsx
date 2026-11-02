@@ -10,7 +10,11 @@ export function SignOutButton() {
   }
 
   return (
-    <button type="button" onClick={handleSignOut} className="font-medium text-slate-700 hover:underline">
+    <button
+      type="button"
+      onClick={handleSignOut}
+      className="shrink-0 whitespace-nowrap font-medium text-slate-700 hover:underline"
+    >
       Sign out
     </button>
   );

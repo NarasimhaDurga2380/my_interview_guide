@@ -20,6 +20,15 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Install on mobile
+
+The app is configured as an installable Progressive Web App. Deploy it over HTTPS, then:
+
+- **Android:** Open the site in Chrome and choose **Install app** (or **Add to Home screen**) from the browser menu.
+- **iPhone/iPad:** Open the site in Safari, tap **Share**, then choose **Add to Home Screen**.
+
+The installed app still needs an internet connection to load pages and use signed-in features; offline caching is not configured.
+
 ## Rich-text content migration
 
 Topic prose, practice explanations, and learning notes are edited with Tiptap and stored as sanitized semantic HTML. Existing Markdown is converted on reads during rollout and can be permanently converted after reviewing a dry run:

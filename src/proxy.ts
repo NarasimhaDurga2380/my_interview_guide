@@ -7,7 +7,7 @@ export default auth.middleware({
 
 export const config = {
   matcher: [
-    // Everything except the auth pages/API, and static assets.
-    "/((?!auth|api/auth|_next/static|_next/image|favicon.ico).*)",
+    // Everything except the auth pages/API, framework assets, and install metadata/icons.
+    "/((?!auth|api/auth|_next/static|_next/image|favicon\\.ico|manifest\\.webmanifest|interview-guide-192\\.png|interview-guide-512\\.png|interview-guide-maskable\\.png|interview-guide-apple\\.png).*)",
   ],
 };
