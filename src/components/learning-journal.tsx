@@ -144,8 +144,14 @@ export function LearningJournal({ initialDate }: { initialDate?: string }) {
                     <h3 className="font-semibold text-slate-950">{entry.title}</h3>
                     <RichTextContent
                       html={entry.notes}
-                      className="prose prose-sm mt-2 max-w-none text-slate-600"
+                      className="prose prose-sm mt-2 line-clamp-2 max-w-none text-slate-600"
                     />
+                    <Link
+                      href={`/journal/${encodeURIComponent(entry.id)}?date=${encodeURIComponent(selectedDate)}`}
+                      className="mt-2 inline-block text-sm font-semibold text-amber-700 hover:underline"
+                    >
+                      View more
+                    </Link>
                   </div>
                   <div className="flex shrink-0 gap-3 text-sm">
                     <Link

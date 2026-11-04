@@ -10,7 +10,7 @@ import {
   type GenerateTopicResult,
   type TopicSectionKey,
 } from "@/lib/api/schemas";
-import { escapeHtml, markdownToRichText, richTextToPlainText, sanitizeRichText } from "@/lib/rich-text";
+import { markdownToRichText, richTextToPlainText, sanitizeRichText } from "@/lib/rich-text";
 
 const openrouter = createOpenRouter({ apiKey: process.env.OPENROUTER_API_KEY });
 
@@ -22,8 +22,13 @@ type OpenRouterModel = {
 };
 
 let cachedModelIds: Promise<string[]> | null = null;
-const enhancedLearningPointsSchema = z.object({
-  points: z.array(z.string().trim().min(1).max(220)).min(2).max(6),
+const enhancedLearningNotesSchema = z.object({
+  notes: z
+    .string()
+    .trim()
+    .min(1)
+    .max(50_000)
+    .describe("Revision-ready notes as a supported semantic HTML fragment, not Markdown."),
 });
 
 /// Picks a currently-live free OpenRouter model instead of a hardcoded slug that can 404 when deprecated.
@@ -292,37 +297,26 @@ export async function enhanceLearningNotes(input: { title?: string; notes: strin
   const { object } = await generateObjectWithFallback((modelId) =>
     generateObject({
       model: openrouter(modelId),
-      schema: enhancedLearningPointsSchema,
-      system: `Turn the user's learning notes into a brief memory aid with 2-6 short points.
+      schema: enhancedLearningNotesSchema,
+      system: `You are an expert educator, subject-matter expert, and master note-taker. Transform the user's source material into comprehensive, revision-ready study notes.
 
-Return a JSON object with a "points" array matching the requested schema. Each point must be one concise sentence with one useful fact or distinction. Preserve the user's important meaning, correct grammar, and remove repetition. Do not invent details or add facts that are not in the notes. Use the topic only to clarify the notes; never include a heading, the words "AI enhancement", "Learning topic", or repeat the topic title. Do not add an introduction or conclusion. Keep the points easy to scan and remember.`,
+Return a JSON object with a "notes" field containing a supported semantic HTML fragment (not Markdown). Use only paragraphs, h1-h3 headings, bold, italic, underline, strike, inline code, pre/code, blockquotes, ordered/unordered lists, links, horizontal rules, and tables.
+
+Organize the notes with clear, useful headings. Include only sections supported by the source; choose what fits, such as an overview, key concepts, explanations, steps or processes, examples, comparisons, limitations, or a concise recap. Do not force every section or add an opening or closing that repeats the notes.
+
+Preserve the source's factual accuracy and technical meaning. Do not invent facts, examples, context, or conclusions, and do not use outside knowledge to fill gaps. Keep important details, qualifications, relationships, and distinctions; correct grammar and remove only repetition that does not carry meaning. If the source is ambiguous or incomplete, retain that uncertainty rather than guessing. Use the topic only to interpret the source, not as evidence or as content to add. Write clearly and make the result easy to scan and revise.`,
       prompt: JSON.stringify({
         topicContext: input.title || undefined,
-        instruction: "Use topicContext only to interpret notes. Do not include it in the answer.",
-        notes: richTextToPlainText(input.notes),
+        sourceMaterial: richTextToPlainText(input.notes),
       }),
     })
   );
 
-  const { points } = enhancedLearningPointsSchema.parse(object);
-  const bullets = points
-    .map((point) =>
-      point
-        .replace(/\s+/g, " ")
-        .replace(/^(?:[-*•]\s*)+/, "")
-        .replace(/^(?:AI enhancement|memory aid)\s*[:—-]\s*/i, "")
-        .trim()
-    )
-    .filter((point) => point.length > 0 && !/^Learning topic\s*[:—-]/i.test(point));
-  if (bullets.length === 0) {
-    throw new Error("The AI did not return any usable learning points. Please try again.");
+  const { notes } = enhancedLearningNotesSchema.parse(object);
+  const sanitizedNotes = sanitizeRichText(notes);
+  if (!sanitizedNotes.trim()) {
+    throw new Error("The AI did not return any usable study notes. Please try again.");
   }
 
-  return {
-    notes: sanitizeRichText(
-      `<ul>${bullets
-        .map((point) => `<li><p>${escapeHtml(point)}</p></li>`)
-        .join("")}</ul>`
-    ),
-  };
+  return { notes: sanitizedNotes };
 }

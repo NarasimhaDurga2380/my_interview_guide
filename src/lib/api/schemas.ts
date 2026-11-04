@@ -23,6 +23,18 @@ export const learningEntrySchema = z.object({
   learningDate: learningDateSchema,
   title: z.string().trim().min(1).max(200),
   notes: z.string().trim().min(1).max(richTextMaxLength),
+  resourceUrl: z
+    .string()
+    .trim()
+    .max(2048)
+    .refine(
+      (value) =>
+        value === "" ||
+        (z.string().url().safeParse(value).success && /^https?:\/\//i.test(value)),
+      "Must be an HTTP or HTTPS URL",
+    )
+    .transform((value) => value || null)
+    .optional(),
 });
 
 export const enhanceLearningNotesSchema = z.object({

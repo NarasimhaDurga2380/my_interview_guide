@@ -137,6 +137,7 @@ model LearningEntry {
   learningDate DateTime @db.Date
   title        String   @db.VarChar(200)
   notes        String
+  resourceUrl  String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

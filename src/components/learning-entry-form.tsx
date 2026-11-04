@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { RichTextEditor } from "@/components/rich-text-editor";
 
-type EntryDraft = { title: string; notes: string };
-type LearningEntry = { id: string; learningDate: string; title: string; notes: string };
+type EntryDraft = { title: string; notes: string; resourceUrl: string };
+type LearningEntry = { id: string; learningDate: string; title: string; notes: string; resourceUrl: string | null };
 
-const EMPTY_DRAFT: EntryDraft = { title: "", notes: "" };
+const EMPTY_DRAFT: EntryDraft = { title: "", notes: "", resourceUrl: "" };
 const inputClass = "w-full border border-slate-300 bg-white px-3 py-2 text-sm";
 
 function getLocalDate() {
@@ -58,7 +58,7 @@ export function LearningEntryForm({ entryId, initialDate }: { entryId?: string; 
           throw new Error("The server returned an invalid response.");
         }
         const entry = body.data as LearningEntry;
-        setDraft({ title: entry.title, notes: entry.notes });
+        setDraft({ title: entry.title, notes: entry.notes, resourceUrl: entry.resourceUrl ?? "" });
         setSelectedDate(entry.learningDate.slice(0, 10));
       })
       .catch((cause: unknown) => {
@@ -170,6 +170,22 @@ export function LearningEntryForm({ entryId, initialDate }: { entryId?: string; 
               placeholder="What did you learn?"
             />
           </label>
+          <label className="block space-y-1.5">
+            <span className="text-sm font-medium text-slate-700">Resource link (optional)</span>
+            <input
+              type="url"
+              maxLength={2048}
+              value={draft.resourceUrl}
+              onChange={(event) =>
+                setDraft((current) => ({ ...current, resourceUrl: event.target.value }))
+              }
+              className={inputClass}
+              placeholder="https://example.com/reference"
+            />
+            <span className="block text-xs text-slate-400">
+              Add a URL to the source or reference for these notes.
+            </span>
+          </label>
           <fieldset className="space-y-1.5">
             <legend className="text-sm font-medium text-slate-700">Notes</legend>
             <div className="flex justify-end">
@@ -188,7 +204,7 @@ export function LearningEntryForm({ entryId, initialDate }: { entryId?: string; 
               placeholder="Write down the key ideas, examples, or questions to revisit."
             />
             <span className="block text-xs text-slate-400">
-              AI turns notes into a brief bullet-point memory aid. Review it before saving.
+              AI organizes your source material into comprehensive, revision-ready study notes. Review them before saving.
             </span>
           </fieldset>
           {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
