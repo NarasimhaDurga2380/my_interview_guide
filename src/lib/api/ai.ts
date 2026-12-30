@@ -1,5 +1,5 @@
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { generateObject, NoObjectGeneratedError } from "ai";
+import { APICallError, generateObject, NoObjectGeneratedError } from "ai";
 import { format } from "prettier";
 import { z } from "zod";
 import {
@@ -11,6 +11,7 @@ import {
   type TopicSectionKey,
 } from "@/lib/api/schemas";
 import { markdownToRichText, richTextToPlainText, sanitizeRichText } from "@/lib/rich-text";
+import { ProviderUnavailableError } from "@/lib/api/responses";
 
 const openrouter = createOpenRouter({ apiKey: process.env.OPENROUTER_API_KEY });
 
@@ -22,6 +23,9 @@ type OpenRouterModel = {
 };
 
 let cachedModelIds: Promise<string[]> | null = null;
+let cachedModelIdsExpiresAt = 0;
+const MODEL_CACHE_TTL_MS = 5 * 60 * 1000;
+
 const enhancedLearningNotesSchema = z.object({
   notes: z
     .string()
@@ -29,6 +33,12 @@ const enhancedLearningNotesSchema = z.object({
     .min(1)
     .max(50_000)
     .describe("Revision-ready notes as a supported semantic HTML fragment, not Markdown."),
+});
+
+const generatedVocabularySchema = z.object({
+  meaningEnglish: z.string().trim().min(1).max(2000).describe("A concise, plain-English meaning suitable for a student."),
+  meaningTelugu: z.string().trim().min(1).max(2000).describe("The same meaning in natural, easy-to-understand Telugu."),
+  examples: z.array(z.string().trim().min(1).max(1000)).min(3).max(5).describe("Short, realistic sentences that show how a student uses the word."),
 });
 
 /// Picks a currently-live free OpenRouter model instead of a hardcoded slug that can 404 when deprecated.
@@ -66,21 +76,53 @@ async function resolveFreeModelIds() {
   return ordered.map((model) => model.id);
 }
 
+function isRetryableProviderError(error: unknown) {
+  if (NoObjectGeneratedError.isInstance(error)) return true;
+
+  if (APICallError.isInstance(error)) {
+    const statusCode = error.statusCode;
+    return statusCode === 408 || statusCode === 425 || statusCode === 429 || statusCode === 404 || (typeof statusCode === "number" && statusCode >= 500);
+  }
+
+  if (typeof error !== "object" || error === null) return false;
+
+  const statusCode = "statusCode" in error ? error.statusCode : undefined;
+  return statusCode === 408 || statusCode === 425 || statusCode === 429 || statusCode === 404 || (typeof statusCode === "number" && statusCode >= 500);
+}
+
+async function getCachedModelIds() {
+  if (!cachedModelIds || Date.now() >= cachedModelIdsExpiresAt) {
+    cachedModelIds = resolveFreeModelIds();
+    cachedModelIdsExpiresAt = Date.now() + MODEL_CACHE_TTL_MS;
+  }
+
+  try {
+    return await cachedModelIds;
+  } catch (error) {
+    cachedModelIds = null;
+    cachedModelIdsExpiresAt = 0;
+    throw error;
+  }
+}
+
 async function generateObjectWithFallback<T>(generate: (modelId: string) => Promise<T>) {
-  cachedModelIds ??= resolveFreeModelIds();
-  const modelIds = (await cachedModelIds).slice(0, 2);
+  const modelIds = await getCachedModelIds();
   let lastError: unknown;
 
   for (const modelId of modelIds) {
     try {
       return await generate(modelId);
     } catch (error) {
-      if (!NoObjectGeneratedError.isInstance(error)) throw error;
+      if (!isRetryableProviderError(error)) throw error;
       lastError = error;
     }
   }
 
-  throw lastError;
+  if (typeof lastError === "object" && lastError !== null && "statusCode" in lastError && lastError.statusCode === 429) {
+    throw new ProviderUnavailableError("The AI provider is temporarily rate limited. Try again shortly or add a paid OpenRouter key.");
+  }
+
+  throw lastError ?? new Error("The AI provider did not return a usable result.");
 }
 
 const SYSTEM_PROMPT = `You are an experienced developer sharing concise interview notes with another developer.
@@ -319,4 +361,25 @@ Preserve the source's factual accuracy and technical meaning. Do not invent fact
   }
 
   return { notes: sanitizedNotes };
+}
+
+export async function generateVocabulary(input: { word: string }) {
+  requireApiKey();
+
+  const { object } = await generateObjectWithFallback((modelId) =>
+    generateObject({
+      model: openrouter(modelId),
+      schema: generatedVocabularySchema,
+      system: `You are a bilingual English-Telugu vocabulary teacher.
+Write for a beginner or school student. Use plain, direct language.
+Give one very short English meaning and one natural Telugu meaning that preserves the same idea.
+Give 3 to 5 short example sentences that show the word in common everyday or school contexts.
+Do not include dictionary jargon, repetition, invented facts, or extra commentary.
+Do not translate each word mechanically; explain the meaning naturally.
+Return only the structured fields requested.`,
+      prompt: `Word: ${input.word}`,
+    })
+  );
+
+  return generatedVocabularySchema.parse(object);
 }

@@ -42,6 +42,19 @@ export const enhanceLearningNotesSchema = z.object({
   notes: z.string().trim().min(1).max(richTextMaxLength),
 });
 
+export const generateVocabularySchema = z.object({
+  word: z.string().trim().min(1).max(100),
+});
+
+export const vocabularyEntrySchema = z.object({
+  learningDate: learningDateSchema,
+  word: z.string().trim().min(1).max(100),
+  meaningEnglish: z.string().trim().min(1).max(2000),
+  meaningTelugu: z.string().trim().min(1).max(2000),
+  examples: z.array(z.string().trim().min(1).max(1000)).min(1).max(5),
+  ownExample: z.string().trim().max(2000).transform((value) => value || null).optional(),
+});
+
 export const createTechSchema = z.object({
   slug,
   name: z.string().min(1).max(120),

@@ -17,6 +17,9 @@ export function NavControls() {
       <Link href="/journal" className="whitespace-nowrap font-medium hover:underline">
         Learning journal
       </Link>
+      <Link href="/vocabulary" className="whitespace-nowrap font-medium hover:underline">
+        Vocabulary
+      </Link>
     </div>
   );
 }

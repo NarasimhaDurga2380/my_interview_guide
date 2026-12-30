@@ -3,6 +3,13 @@ import { ZodError } from "zod";
 import { Prisma } from "@prisma/client";
 import { UnauthorizedError } from "./auth";
 
+export class ProviderUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ProviderUnavailableError";
+  }
+}
+
 export function ok<T>(data: T, status = 200) {
   return NextResponse.json({ data }, { status });
 }
@@ -15,6 +22,10 @@ export function fail(message: string, status: number, details?: unknown) {
 export function handleError(error: unknown) {
   if (error instanceof UnauthorizedError) {
     return fail(error.message, 401);
+  }
+
+  if (error instanceof ProviderUnavailableError) {
+    return fail(error.message, 503);
   }
 
   if (error instanceof ZodError) {

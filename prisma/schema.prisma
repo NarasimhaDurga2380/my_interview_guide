@@ -144,6 +144,22 @@ model LearningEntry {
   @@index([userId, learningDate, createdAt])
 }
 
+model VocabularyEntry {
+  id             String   @id @default(cuid())
+  userId         String
+  learningDate   DateTime @db.Date
+  word           String   @db.VarChar(100)
+  meaningEnglish String
+  meaningTelugu  String
+  examples       String[]
+  ownExample     String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId, learningDate, createdAt])
+  @@index([userId, word])
+}
+
 /// Section 4: self-assessment items, also used by mixed practice sessions.
 model PracticeItem {
   id          String       @id @default(cuid())
