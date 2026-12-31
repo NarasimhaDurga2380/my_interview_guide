@@ -39,7 +39,8 @@ const inputClass = "w-full border border-slate-300 bg-white px-3 py-2 text-sm";
 
 export function LearningJournal({ initialDate }: { initialDate?: string }) {
   const router = useRouter();
-  const [selectedDate, setSelectedDate] = useState(initialDate || getLocalDate);
+  const [selectedDate, setSelectedDate] = useState(initialDate && initialDate !== "all" ? initialDate : getLocalDate);
+  const [showAllDates, setShowAllDates] = useState(initialDate === "all");
   const [entries, setEntries] = useState<LearningEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +48,8 @@ export function LearningJournal({ initialDate }: { initialDate?: string }) {
   useEffect(() => {
     const controller = new AbortController();
 
-    fetch(`/api/learning-entries?date=${encodeURIComponent(selectedDate)}`, {
+    const dateQuery = showAllDates ? "all" : selectedDate;
+    fetch(`/api/learning-entries?date=${encodeURIComponent(dateQuery)}`, {
       cache: "no-store",
       signal: controller.signal,
     })
@@ -68,7 +70,7 @@ export function LearningJournal({ initialDate }: { initialDate?: string }) {
       });
 
     return () => controller.abort();
-  }, [selectedDate]);
+  }, [selectedDate, showAllDates]);
 
   async function deleteEntry(entry: LearningEntry) {
     if (!window.confirm(`Delete "${entry.title}"?`)) return;
@@ -92,7 +94,16 @@ export function LearningJournal({ initialDate }: { initialDate?: string }) {
     setError(null);
     setEntries([]);
     setSelectedDate(date);
+    setShowAllDates(false);
     router.replace(`/journal?date=${encodeURIComponent(date)}`);
+  }
+
+  function changeRange(showAll: boolean) {
+    setLoading(true);
+    setError(null);
+    setEntries([]);
+    setShowAllDates(showAll);
+    router.replace(showAll ? "/journal?date=all" : `/journal?date=${encodeURIComponent(selectedDate)}`);
   }
 
   return (
@@ -114,26 +125,48 @@ export function LearningJournal({ initialDate }: { initialDate?: string }) {
       </div>
 
       <section className="mt-8 border border-slate-200 bg-white p-5">
-        <label htmlFor="journal-date" className="block text-sm font-semibold text-slate-700">
-          Choose a date
-        </label>
-        <input
-          id="journal-date"
-          type="date"
-          value={selectedDate}
-          onChange={(event) => changeDate(event.target.value)}
-          className={`${inputClass} mt-2 max-w-xs`}
-        />
+        <div className="inline-flex border border-slate-300 p-1" role="group" aria-label="Journal date range">
+          <button
+            type="button"
+            aria-pressed={!showAllDates}
+            onClick={() => changeRange(false)}
+            className={`px-4 py-2 text-sm font-medium ${showAllDates ? "text-slate-600 hover:bg-slate-100" : "bg-slate-950 text-white"}`}
+          >
+            Selected date
+          </button>
+          <button
+            type="button"
+            aria-pressed={showAllDates}
+            onClick={() => changeRange(true)}
+            className={`px-4 py-2 text-sm font-medium ${showAllDates ? "bg-slate-950 text-white" : "text-slate-600 hover:bg-slate-100"}`}
+          >
+            All dates
+          </button>
+        </div>
+        {!showAllDates && (
+          <label htmlFor="journal-date" className="mt-4 block text-sm font-semibold text-slate-700">
+            Choose a date
+            <input
+              id="journal-date"
+              type="date"
+              value={selectedDate}
+              onChange={(event) => changeDate(event.target.value)}
+              className={`${inputClass} mt-2 block max-w-xs`}
+            />
+          </label>
+        )}
       </section>
 
       <section className="mt-10 space-y-4">
-        <h2 className="text-2xl font-semibold tracking-tight text-slate-950">Learning on {selectedDate}</h2>
+        <h2 className="text-2xl font-semibold tracking-tight text-slate-950">
+          {showAllDates ? "All learning entries" : `Learning on ${selectedDate}`}
+        </h2>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         {loading ? (
           <p className="text-sm text-slate-500">Loading entries…</p>
         ) : entries.length === 0 ? (
           <p className="border border-dashed border-slate-300 p-6 text-slate-500">
-            Nothing recorded for this date yet.
+            {showAllDates ? "No learning entries yet." : "Nothing recorded for this date yet."}
           </p>
         ) : (
           <ul className="space-y-4">
@@ -142,12 +175,13 @@ export function LearningJournal({ initialDate }: { initialDate?: string }) {
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <h3 className="font-semibold text-slate-950">{entry.title}</h3>
+                    {showAllDates && <p className="mt-1 text-xs text-slate-500">{entry.learningDate.slice(0, 10)}</p>}
                     <RichTextContent
                       html={entry.notes}
                       className="prose prose-sm mt-2 line-clamp-2 max-w-none text-slate-600"
                     />
                     <Link
-                      href={`/journal/${encodeURIComponent(entry.id)}?date=${encodeURIComponent(selectedDate)}`}
+                      href={`/journal/${encodeURIComponent(entry.id)}?date=${encodeURIComponent(entry.learningDate.slice(0, 10))}`}
                       className="mt-2 inline-block text-sm font-semibold text-amber-700 hover:underline"
                     >
                       View more
@@ -155,7 +189,7 @@ export function LearningJournal({ initialDate }: { initialDate?: string }) {
                   </div>
                   <div className="flex shrink-0 gap-3 text-sm">
                     <Link
-                      href={`/journal/${encodeURIComponent(entry.id)}/edit?date=${encodeURIComponent(selectedDate)}`}
+                      href={`/journal/${encodeURIComponent(entry.id)}/edit?date=${encodeURIComponent(entry.learningDate.slice(0, 10))}`}
                       className="font-semibold text-amber-700 hover:underline"
                     >
                       Edit

@@ -363,7 +363,7 @@ Preserve the source's factual accuracy and technical meaning. Do not invent fact
   return { notes: sanitizedNotes };
 }
 
-export async function generateVocabulary(input: { word: string }) {
+export async function generateVocabulary(input: { word: string; field?: string | null }) {
   requireApiKey();
 
   const { object } = await generateObjectWithFallback((modelId) =>
@@ -373,11 +373,12 @@ export async function generateVocabulary(input: { word: string }) {
       system: `You are a bilingual English-Telugu vocabulary teacher.
 Write for a beginner or school student. Use plain, direct language.
 Give one very short English meaning and one natural Telugu meaning that preserves the same idea.
-Give 3 to 5 short example sentences that show the word in common everyday or school contexts.
+Use the requested subject or field to select the correct meaning. If no field is given, use the most common general meaning.
+Give 3 to 5 short example sentences that show the word in the requested field, or in common everyday or school contexts when no field is given.
 Do not include dictionary jargon, repetition, invented facts, or extra commentary.
 Do not translate each word mechanically; explain the meaning naturally.
 Return only the structured fields requested.`,
-      prompt: `Word: ${input.word}`,
+  prompt: `Word: ${input.word}\nField or context: ${input.field || "General usage"}`,
     })
   );
 

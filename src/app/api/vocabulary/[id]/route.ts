@@ -26,6 +26,7 @@ export async function PATCH(request: Request, { params }: Context) {
       where: { id, userId },
       data: {
         ...input,
+        field: input.field ?? null,
         ownExample: input.ownExample ?? null,
         learningDate: new Date(`${input.learningDate}T00:00:00.000Z`),
       },

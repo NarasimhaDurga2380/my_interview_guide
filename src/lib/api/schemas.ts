@@ -44,11 +44,13 @@ export const enhanceLearningNotesSchema = z.object({
 
 export const generateVocabularySchema = z.object({
   word: z.string().trim().min(1).max(100),
+  field: z.string().trim().max(100).transform((value) => value || null).optional(),
 });
 
 export const vocabularyEntrySchema = z.object({
   learningDate: learningDateSchema,
   word: z.string().trim().min(1).max(100),
+  field: z.string().trim().max(100).transform((value) => value || null).optional(),
   meaningEnglish: z.string().trim().min(1).max(2000),
   meaningTelugu: z.string().trim().min(1).max(2000),
   examples: z.array(z.string().trim().min(1).max(1000)).min(1).max(5),

@@ -6,10 +6,14 @@ import { learningDateSchema, vocabularyEntrySchema } from "@/lib/api/schemas";
 export async function GET(request: Request) {
   try {
     const userId = await requireUser();
-    const date = learningDateSchema.parse(new URL(request.url).searchParams.get("date"));
+    const dateParam = new URL(request.url).searchParams.get("date");
+    const date = dateParam === "all" ? "all" : learningDateSchema.parse(dateParam);
     const entries = await prisma.vocabularyEntry.findMany({
-      where: { userId, learningDate: new Date(`${date}T00:00:00.000Z`) },
-      orderBy: { createdAt: "asc" },
+      where: {
+        userId,
+        ...(date === "all" ? {} : { learningDate: new Date(`${date}T00:00:00.000Z`) }),
+      },
+      orderBy: date === "all" ? [{ learningDate: "desc" }, { createdAt: "asc" }] : { createdAt: "asc" },
     });
 
     return ok(entries);
@@ -25,6 +29,7 @@ export async function POST(request: Request) {
     const entry = await prisma.vocabularyEntry.create({
       data: {
         ...input,
+        field: input.field ?? null,
         ownExample: input.ownExample ?? null,
         userId,
         learningDate: new Date(`${input.learningDate}T00:00:00.000Z`),

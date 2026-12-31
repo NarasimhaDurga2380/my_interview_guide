@@ -149,6 +149,7 @@ model VocabularyEntry {
   userId         String
   learningDate   DateTime @db.Date
   word           String   @db.VarChar(100)
+  field          String?  @db.VarChar(100)
   meaningEnglish String
   meaningTelugu  String
   examples       String[]

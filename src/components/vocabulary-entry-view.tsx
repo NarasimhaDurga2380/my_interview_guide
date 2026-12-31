@@ -7,6 +7,7 @@ type VocabularyEntry = {
   id: string;
   learningDate: string;
   word: string;
+  field: string | null;
   meaningEnglish: string;
   meaningTelugu: string;
   examples: string[];
@@ -78,6 +79,7 @@ export function VocabularyEntryView({ entryId, initialDate }: { entryId: string;
             <div>
               <p className="text-sm font-semibold uppercase tracking-[0.2em] text-amber-700">Word bank</p>
               <h1 className="mt-3 text-4xl font-semibold tracking-tight text-slate-950">{entry.word}</h1>
+              {entry.field && <p className="mt-2 font-medium text-amber-700">{entry.field}</p>}
               <p className="mt-3 text-sm text-slate-500">{entry.learningDate.slice(0, 10)}</p>
             </div>
             <Link

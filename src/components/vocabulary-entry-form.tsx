@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 type VocabularyDraft = {
   word: string;
+  field: string;
   meaningEnglish: string;
   meaningTelugu: string;
   examples: string[];
@@ -14,6 +15,7 @@ type VocabularyDraft = {
 
 const EMPTY_DRAFT: VocabularyDraft = {
   word: "",
+  field: "",
   meaningEnglish: "",
   meaningTelugu: "",
   examples: ["", "", ""],
@@ -71,6 +73,7 @@ export function VocabularyEntryForm({ entryId, initialDate }: { entryId?: string
         const entry = body.data as {
           learningDate: string;
           word: string;
+          field: string | null;
           meaningEnglish: string;
           meaningTelugu: string;
           examples: string[];
@@ -78,6 +81,7 @@ export function VocabularyEntryForm({ entryId, initialDate }: { entryId?: string
         };
         setDraft({
           word: entry.word,
+          field: entry.field ?? "",
           meaningEnglish: entry.meaningEnglish,
           meaningTelugu: entry.meaningTelugu,
           examples: entry.examples.length ? entry.examples : ["", "", ""],
@@ -106,7 +110,7 @@ export function VocabularyEntryForm({ entryId, initialDate }: { entryId?: string
       const response = await fetch("/api/vocabulary/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ word: draft.word }),
+        body: JSON.stringify({ word: draft.word, field: draft.field }),
       });
       const body: unknown = await response.json();
       if (!response.ok) throw new Error(getErrorMessage(body, "Could not generate the meaning."));
@@ -143,6 +147,7 @@ export function VocabularyEntryForm({ entryId, initialDate }: { entryId?: string
         body: JSON.stringify({
           learningDate: selectedDate,
           word: draft.word,
+          field: draft.field,
           meaningEnglish: draft.meaningEnglish,
           meaningTelugu: draft.meaningTelugu,
           examples,
@@ -176,6 +181,18 @@ export function VocabularyEntryForm({ entryId, initialDate }: { entryId?: string
           <label className="block space-y-1.5">
             <span className="text-sm font-medium text-slate-700">Date</span>
             <input required type="date" value={selectedDate} onChange={(event) => setSelectedDate(event.target.value)} className={inputClass} />
+          </label>
+
+          <label className="block space-y-1.5">
+            <span className="text-sm font-medium text-slate-700">Field or context <span className="font-normal text-slate-500">(optional)</span></span>
+            <input
+              maxLength={100}
+              value={draft.field}
+              onChange={(event) => setDraft((current) => ({ ...current, field: event.target.value }))}
+              className={inputClass}
+              placeholder="e.g. Biology, Computing, everyday use"
+            />
+            <span className="block text-xs text-slate-500">Add the subject to get the meaning and examples that fit it.</span>
           </label>
 
           <label className="block space-y-1.5">

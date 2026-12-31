@@ -7,10 +7,14 @@ import { markdownToRichText } from "@/lib/rich-text";
 export async function GET(request: Request) {
   try {
     const userId = await requireUser();
-    const date = learningDateSchema.parse(new URL(request.url).searchParams.get("date"));
+    const dateParam = new URL(request.url).searchParams.get("date");
+    const date = dateParam === "all" ? "all" : learningDateSchema.parse(dateParam);
     const entries = await prisma.learningEntry.findMany({
-      where: { userId, learningDate: new Date(`${date}T00:00:00.000Z`) },
-      orderBy: { createdAt: "asc" },
+      where: {
+        userId,
+        ...(date === "all" ? {} : { learningDate: new Date(`${date}T00:00:00.000Z`) }),
+      },
+      orderBy: date === "all" ? [{ learningDate: "desc" }, { createdAt: "asc" }] : { createdAt: "asc" },
     });
 
     return ok(entries.map((entry) => ({ ...entry, notes: markdownToRichText(entry.notes) })));

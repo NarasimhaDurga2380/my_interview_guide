@@ -8,6 +8,7 @@ type VocabularyEntry = {
   id: string;
   learningDate: string;
   word: string;
+  field: string | null;
   meaningEnglish: string;
   meaningTelugu: string;
   examples: string[];
@@ -38,17 +39,17 @@ function getErrorMessage(body: unknown, fallback: string) {
 
 export function VocabularyList({ initialDate }: { initialDate?: string }) {
   const router = useRouter();
-  const [selectedDate, setSelectedDate] = useState(initialDate || getLocalDate);
+  const [selectedDate, setSelectedDate] = useState(initialDate && initialDate !== "all" ? initialDate : getLocalDate);
+  const [showAllDates, setShowAllDates] = useState(initialDate === "all");
   const [entries, setEntries] = useState<VocabularyEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setError(null);
 
-    fetch(`/api/vocabulary?date=${encodeURIComponent(selectedDate)}`, {
+    const dateQuery = showAllDates ? "all" : selectedDate;
+    fetch(`/api/vocabulary?date=${encodeURIComponent(dateQuery)}`, {
       cache: "no-store",
       signal: controller.signal,
     })
@@ -69,14 +70,23 @@ export function VocabularyList({ initialDate }: { initialDate?: string }) {
       });
 
     return () => controller.abort();
-  }, [selectedDate]);
+  }, [selectedDate, showAllDates]);
 
   function changeDate(date: string) {
     setLoading(true);
     setError(null);
     setEntries([]);
     setSelectedDate(date);
+    setShowAllDates(false);
     router.replace(`/vocabulary?date=${encodeURIComponent(date)}`);
+  }
+
+  function changeRange(showAll: boolean) {
+    setLoading(true);
+    setError(null);
+    setEntries([]);
+    setShowAllDates(showAll);
+    router.replace(showAll ? "/vocabulary?date=all" : `/vocabulary?date=${encodeURIComponent(selectedDate)}`);
   }
 
   async function deleteEntry(entry: VocabularyEntry) {
@@ -114,26 +124,48 @@ export function VocabularyList({ initialDate }: { initialDate?: string }) {
       </div>
 
       <section className="mt-8 border border-slate-200 bg-white p-5">
-        <label htmlFor="vocabulary-date" className="block text-sm font-semibold text-slate-700">
-          Choose a date
-        </label>
-        <input
-          id="vocabulary-date"
-          type="date"
-          value={selectedDate}
-          onChange={(event) => changeDate(event.target.value)}
-          className="mt-2 w-full max-w-xs border border-slate-300 bg-white px-3 py-2 text-sm"
-        />
+        <div className="inline-flex border border-slate-300 p-1" role="group" aria-label="Vocabulary date range">
+          <button
+            type="button"
+            aria-pressed={!showAllDates}
+            onClick={() => changeRange(false)}
+            className={`px-4 py-2 text-sm font-medium ${showAllDates ? "text-slate-600 hover:bg-slate-100" : "bg-slate-950 text-white"}`}
+          >
+            Selected date
+          </button>
+          <button
+            type="button"
+            aria-pressed={showAllDates}
+            onClick={() => changeRange(true)}
+            className={`px-4 py-2 text-sm font-medium ${showAllDates ? "bg-slate-950 text-white" : "text-slate-600 hover:bg-slate-100"}`}
+          >
+            All dates
+          </button>
+        </div>
+        {!showAllDates && (
+          <label htmlFor="vocabulary-date" className="mt-4 block text-sm font-semibold text-slate-700">
+            Choose a date
+            <input
+              id="vocabulary-date"
+              type="date"
+              value={selectedDate}
+              onChange={(event) => changeDate(event.target.value)}
+              className="mt-2 block w-full max-w-xs border border-slate-300 bg-white px-3 py-2 text-sm"
+            />
+          </label>
+        )}
       </section>
 
       <section className="mt-10">
-        <h2 className="text-2xl font-semibold tracking-tight text-slate-950">Words for {selectedDate}</h2>
+        <h2 className="text-2xl font-semibold tracking-tight text-slate-950">
+          {showAllDates ? "All vocabulary" : `Words for ${selectedDate}`}
+        </h2>
         {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
         {loading ? (
           <p className="mt-4 text-sm text-slate-500">Loading words…</p>
         ) : entries.length === 0 ? (
           <p className="mt-4 border border-dashed border-slate-300 p-6 text-slate-500">
-            No vocabulary saved for this date.
+            {showAllDates ? "No vocabulary saved yet." : "No vocabulary saved for this date."}
           </p>
         ) : (
           <ul className="mt-5 space-y-4">
@@ -142,9 +174,11 @@ export function VocabularyList({ initialDate }: { initialDate?: string }) {
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <h3 className="text-lg font-semibold text-slate-950">{entry.word}</h3>
+                    {entry.field && <p className="mt-1 text-xs font-medium text-amber-700">{entry.field}</p>}
+                    {showAllDates && <p className="mt-1 text-xs text-slate-500">{entry.learningDate.slice(0, 10)}</p>}
                     <p className="mt-2 line-clamp-2 text-sm text-slate-600">{entry.meaningEnglish}</p>
                     <Link
-                      href={`/vocabulary/${encodeURIComponent(entry.id)}?date=${encodeURIComponent(selectedDate)}`}
+                      href={`/vocabulary/${encodeURIComponent(entry.id)}?date=${encodeURIComponent(entry.learningDate.slice(0, 10))}`}
                       className="mt-2 inline-block text-sm font-semibold text-amber-700 hover:underline"
                     >
                       View word
@@ -152,7 +186,7 @@ export function VocabularyList({ initialDate }: { initialDate?: string }) {
                   </div>
                   <div className="flex shrink-0 gap-3 text-sm">
                     <Link
-                      href={`/vocabulary/${encodeURIComponent(entry.id)}/edit?date=${encodeURIComponent(selectedDate)}`}
+                      href={`/vocabulary/${encodeURIComponent(entry.id)}/edit?date=${encodeURIComponent(entry.learningDate.slice(0, 10))}`}
                       className="font-semibold text-amber-700 hover:underline"
                     >
                       Edit
